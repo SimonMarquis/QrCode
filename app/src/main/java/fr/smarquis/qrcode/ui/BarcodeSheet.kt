@@ -39,11 +39,6 @@ import fr.smarquis.qrcode.R
 import fr.smarquis.qrcode.model.Barcode
 import kotlinx.coroutines.launch
 
-/**
- * Always-visible barcode sheet: it peeks with a scanning header while no barcode is around, and
- * expands as soon as one is detected. Tapping the header toggles peek/expanded, and settling back
- * to the peek state after being expanded notifies [onCollapsed].
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarcodeSheet(

@@ -72,7 +72,6 @@ class MultiDecoderViewModel @Inject constructor(
     fun processImage(image: ImageProxy) = runBlocking {
         decoder.decode(image)?.takeIf {
             when (settings.mode.first()) {
-                // Only post when the decoded code differs from the one currently shown.
                 MANUAL -> barcode()?.value != it.value
                 AUTO -> enoughTimeElapsed(barcode(), 5000)
             }
