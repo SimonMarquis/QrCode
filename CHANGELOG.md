@@ -4,6 +4,7 @@
 
 <!-- MarkdownTOC autolink="true" -->
 
+- [1.10.0](#1100)
 - [1.9.0](#190)
 - [1.8.0](#180)
 - [1.7.2](#172)
@@ -22,6 +23,12 @@
 
 <!-- /MarkdownTOC -->
 </details>
+
+## 1.10.0
+> 2026.12.06
+
+- ✨ Migrate decoder UIs from XML views to Jetpack Compose (Material 3), with edge-to-edge support
+- 🆙 Increase minSdk version from 23 to 24
 
 ## 1.9.0
 > 2026.07.25
