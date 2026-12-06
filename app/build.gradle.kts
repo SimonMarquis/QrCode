@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.ksp)
     alias(libs.plugins.google.hilt)
     alias(libs.plugins.google.playServices)
@@ -15,7 +16,11 @@ val versionBuild = 0
 
 android {
     namespace = "fr.smarquis.qrcode"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         applicationId = "fr.smarquis.qrcode"
         minSdk = 24
@@ -25,7 +30,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {
-        viewBinding = true
+        compose = true
     }
     buildTypes {
         getByName("release") {
@@ -70,10 +75,13 @@ dependencies {
     ksp(libs.hilt.compiler)
     ksp(libs.kotlin.metadata)
 
+    implementation(platform(libs.compose.bom))
     implementation(platform(libs.kotlinx.coroutines.bom))
 
     implementation(libs.androidx.activity)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.core)
@@ -97,6 +105,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.playServices)
     implementation(libs.zxing)
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.androidx.arch.core.testing)
     testImplementation(libs.androidx.test.core)

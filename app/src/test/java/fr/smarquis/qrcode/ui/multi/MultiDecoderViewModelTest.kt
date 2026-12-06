@@ -11,8 +11,6 @@ import fr.smarquis.qrcode.model.Theme
 import fr.smarquis.qrcode.model.Theme.DARK
 import fr.smarquis.qrcode.model.Theme.SYSTEM
 import fr.smarquis.qrcode.settings.SettingsRepository
-import fr.smarquis.qrcode.ui.multi.Event.Finish
-import fr.smarquis.qrcode.ui.multi.Event.Recreate
 import fr.smarquis.qrcode.ui.multi.MultiResult.Empty
 import fr.smarquis.qrcode.ui.multi.MultiResult.Found
 import fr.smarquis.qrcode.utils.DecoderDispatcher
@@ -47,7 +45,7 @@ class MultiDecoderViewModelTest {
         settings = settings,
     )
 
-    private fun decoder(barcode: Barcode? = mockk()) = mockk<DecoderDispatcher> {
+    private fun decoder(barcode: Barcode? = mockk(relaxed = true)) = mockk<DecoderDispatcher> {
         coEvery { this@mockk.decode(any()) } returns barcode
     }
 
@@ -60,7 +58,7 @@ class MultiDecoderViewModelTest {
     @Test
     fun `MultiResult Found`() = runTest {
         /* Given */
-        val barcode = mockk<Barcode>()
+        val barcode = mockk<Barcode>(relaxed = true)
         val mode = Mode.values().random()
         val viewModel = viewModel(decoder = decoder(barcode), settings = settings(mode))
         /* When */
@@ -99,7 +97,7 @@ class MultiDecoderViewModelTest {
         /* When */
         viewModel.onBackPressed()
         /* Then */
-        assertEquals(Finish, viewModel.events.getOrAwaitValue())
+        assertEquals(true, viewModel.finish.value)
     }
 
     @Test
@@ -120,7 +118,7 @@ class MultiDecoderViewModelTest {
         /* When */
         viewModel.onBackPressed()
         /* Then */
-        assertEquals(Finish, viewModel.events.getOrAwaitValue())
+        assertEquals(true, viewModel.finish.value)
     }
 
     //region Settings
@@ -151,9 +149,21 @@ class MultiDecoderViewModelTest {
         /* When */
         viewModel.theme(DARK)
         /* Then */
-        assertEquals(Recreate, viewModel.events.getOrAwaitValue())
+        assertEquals(true, viewModel.recreate.value)
     }
     //endregion
+
+    @Test
+    fun `requestShowMore sets menu state and dismissMenu clears it`() = runTest {
+        /* Given */
+        val viewModel = viewModel(settings = settings(mode = MANUAL, theme = DARK, decoder = Decoder.ZXing))
+        /* When */
+        viewModel.requestShowMore()
+        /* Then */
+        assertEquals(MenuState(decoder = Decoder.ZXing, mode = MANUAL, theme = DARK), viewModel.menu.value)
+        viewModel.dismissMenu()
+        assertNull(viewModel.menu.value)
+    }
 
 
 }

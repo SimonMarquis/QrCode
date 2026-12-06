@@ -2,11 +2,17 @@
 agp = "9.5.3"
 androidx-camera = "1.7.0"
 androidx-lifecycle = "2.11.0"
+compose-bom = "2026.12.00"
 hilt = "2.60.1"
+kotlin = "2.4.21"
 
 [libraries]
 androidx-activity = "androidx.activity:activity:1.13.0"
+androidx-activity-compose = "androidx.activity:activity-compose:1.13.0"
 androidx-appcompat = "androidx.appcompat:appcompat:1.8.0"
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-arch-core-testing = "androidx.arch.core:core-testing:2.2.0"
 androidx-browser = "androidx.browser:browser:1.10.0"
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "androidx-camera" }
@@ -47,6 +53,7 @@ zxing = "com.google.zxing:core:3.5.4"
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 google-ksp = { id = "com.google.devtools.ksp", version = "2.3.14" }
 google-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 google-playServices = { id = "com.google.gms.google-services", version = "4.6.0" }
