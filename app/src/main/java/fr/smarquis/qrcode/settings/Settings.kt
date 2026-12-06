@@ -22,7 +22,7 @@ sealed class Settings<In, Out>(
 ) {
 
     abstract fun Flow<In?>.mapOut(context: Context): Flow<Out>
-    abstract fun Out.mapIn(context: Context): In
+    abstract fun Out.mapIn(): In
 
     fun get(context: Context): Flow<Out> = context.settingsDataStore.data.catch {
         when (it) {
@@ -31,6 +31,6 @@ sealed class Settings<In, Out>(
         }
     }.map { it[key] }.mapOut(context)
 
-    suspend fun set(context: Context, out: Out) = context.settingsDataStore.edit { it[key] = out.mapIn(context) }
+    suspend fun set(context: Context, out: Out) = context.settingsDataStore.edit { it[key] = out.mapIn() }
 
 }

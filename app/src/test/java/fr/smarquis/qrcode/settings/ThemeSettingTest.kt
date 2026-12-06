@@ -1,7 +1,7 @@
 package fr.smarquis.qrcode.settings
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider.getApplicationContext
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.smarquis.qrcode.model.Theme
 import fr.smarquis.qrcode.model.Theme.SYSTEM
@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 @RunWith(AndroidJUnit4::class)
 class ThemeSettingTest {
 
-    private val context = getApplicationContext<Context>()
+    private val context = ApplicationProvider.getApplicationContext<Context>()
 
     private fun test(expected: Theme, value: String?) = runTest {
         assertEquals(
@@ -37,7 +37,7 @@ class ThemeSettingTest {
     fun `mapOut with unsupported`() = test(expected = SYSTEM, value = "abc")
 
     @Test
-    fun `mapOut with supported values`() = Theme.values().forEach {
+    fun `mapOut with supported values`() = Theme.entries.forEach {
         test(expected = it, value = it.name)
     }
 

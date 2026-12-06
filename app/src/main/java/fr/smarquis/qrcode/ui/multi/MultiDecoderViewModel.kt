@@ -15,16 +15,21 @@ import fr.smarquis.qrcode.model.Mode.AUTO
 import fr.smarquis.qrcode.model.Mode.MANUAL
 import fr.smarquis.qrcode.model.Theme
 import fr.smarquis.qrcode.settings.SettingsRepository
-import fr.smarquis.qrcode.ui.multi.Event.Finish
-import fr.smarquis.qrcode.ui.multi.Event.Recreate
 import fr.smarquis.qrcode.ui.multi.MultiResult.Empty
 import fr.smarquis.qrcode.utils.DecoderDispatcher
-import fr.smarquis.qrcode.utils.SingleLiveEvent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
+/**
+ * One-off ViewModel events are reduced to UI state (menu visibility, finish, recreate) per the
+ * official guidance: the activity observes [menu] and consumes [finish] / [recreate] through
+ * [onFinishHandled] / [onRecreateHandled].
+ */
 @HiltViewModel
 class MultiDecoderViewModel @Inject constructor(
     private val decoder: DecoderDispatcher,
@@ -34,8 +39,14 @@ class MultiDecoderViewModel @Inject constructor(
     private val _results = MutableLiveData<MultiResult>()
     val results: LiveData<MultiResult> get() = _results
 
-    private val _events = SingleLiveEvent<Event>()
-    val events: LiveData<Event> get() = _events
+    private val _menu = MutableStateFlow<MenuState?>(null)
+    val menu: StateFlow<MenuState?> = _menu.asStateFlow()
+
+    private val _finish = MutableStateFlow(false)
+    val finish: StateFlow<Boolean> = _finish.asStateFlow()
+
+    private val _recreate = MutableStateFlow(false)
+    val recreate: StateFlow<Boolean> = _recreate.asStateFlow()
 
     //region Settings
     fun decoder(decoder: Decoder) = viewModelScope.launch {
@@ -53,7 +64,7 @@ class MultiDecoderViewModel @Inject constructor(
     fun theme(theme: Theme) = viewModelScope.launch {
         if (settings.theme.first() == theme) return@launch
         settings.theme(theme)
-        _events.value = Recreate
+        _recreate.value = true
     }
     //endregion
 
@@ -61,7 +72,7 @@ class MultiDecoderViewModel @Inject constructor(
     fun processImage(image: ImageProxy) = runBlocking {
         decoder.decode(image)?.takeIf {
             when (settings.mode.first()) {
-                MANUAL -> enoughTimeElapsed(barcode(), 500) && _results.value != it
+                MANUAL -> barcode()?.value != it.value
                 AUTO -> enoughTimeElapsed(barcode(), 5000)
             }
         }?.let {
@@ -72,11 +83,15 @@ class MultiDecoderViewModel @Inject constructor(
     }
 
     fun requestShowMore() = viewModelScope.launch {
-        _events.value = Event.ShowMore(
+        _menu.value = MenuState(
             decoder = settings.decoder.first(),
             mode = settings.mode.first(),
             theme = settings.theme.first(),
         )
+    }
+
+    fun dismissMenu() {
+        _menu.value = null
     }
 
     fun reset() {
@@ -87,11 +102,19 @@ class MultiDecoderViewModel @Inject constructor(
         when (settings.mode.first()) {
             MANUAL -> when (barcode()) {
                 is Barcode -> reset()
-                null -> _events.value = Finish
+                null -> _finish.value = true
             }
 
-            AUTO -> _events.value = Finish
+            AUTO -> _finish.value = true
         }
+    }
+
+    fun onFinishHandled() {
+        _finish.value = false
+    }
+
+    fun onRecreateHandled() {
+        _recreate.value = false
     }
 
     private fun barcode(): Barcode? = when (val it = results.value) {

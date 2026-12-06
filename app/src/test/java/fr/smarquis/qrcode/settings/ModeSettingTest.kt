@@ -38,7 +38,7 @@ class ModeSettingTest {
     fun `mapOut with unsupported`() = test(expected = default(), value = "abc")
 
     @Test
-    fun `mapOut with supported values`() = Mode.values().forEach {
+    fun `mapOut with supported values`() = Mode.entries.forEach {
         test(expected = it, value = it.name)
     }
 

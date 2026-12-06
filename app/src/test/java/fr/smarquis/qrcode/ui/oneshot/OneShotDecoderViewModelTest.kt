@@ -71,11 +71,9 @@ class OneShotDecoderViewModelTest {
 
     @Test
     fun `result Found`() = runTest {
-        /* Given */
         val barcode = mockk<Barcode>()
-        val mode = Mode.values().random()
+        val mode = Mode.entries.random()
         val viewModel = viewModel(decoder = decoder(barcode), settings = settings(mode))
-        /* Then */
         assertEquals(
             expected = OneShotResult.Found(barcode, mode),
             actual = viewModel.result.getOrAwaitValue(),
@@ -86,6 +84,5 @@ class OneShotDecoderViewModelTest {
     fun `result NotFound`() = runTest {
         assertEquals(NotFound, viewModel(decoder = decoder(null)).result.getOrAwaitValue())
     }
-
 
 }

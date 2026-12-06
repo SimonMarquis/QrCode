@@ -14,8 +14,6 @@ import com.google.mlkit.vision.barcode.common.Barcode.*
 import com.google.zxing.Result
 import fr.smarquis.qrcode.R
 import fr.smarquis.qrcode.utils.appendKeyValue
-import java.lang.Double.parseDouble
-import java.util.regex.Pattern
 import com.google.mlkit.vision.barcode.common.Barcode as VisionBarcode
 
 sealed class Barcode(open val format: Format, open val value: String) {
@@ -104,8 +102,7 @@ sealed class Barcode(open val format: Format, open val value: String) {
         val ssid: String?,
         val password: String?,
         val encryption: Int,
-    ) :
-        Barcode(format, value) {
+    ) : Barcode(format, value) {
         override val icon = R.drawable.ic_network_wifi_black_24dp
         override val key: String = "WiFi"
         override val details: CharSequence? by lazy {
@@ -135,7 +132,7 @@ sealed class Barcode(open val format: Format, open val value: String) {
         override val key: String = "Url"
         override val details: CharSequence? = null
         override val intent: Intent? by lazy {
-            if (value.isBlank()) null else Intent(Intent.ACTION_VIEW, Uri.parse(value))
+            if (value.isBlank()) null else Intent(Intent.ACTION_VIEW, value.toUri())
         }
     }
 
@@ -144,8 +141,7 @@ sealed class Barcode(open val format: Format, open val value: String) {
         override val format: Format,
         val phoneNumber: String?,
         val message: String?,
-    ) :
-        Barcode(format, value) {
+    ) : Barcode(format, value) {
         override val icon = R.drawable.ic_sms_black_24dp
         override val key: String = "Sms"
         override val details: CharSequence? by lazy {
@@ -165,10 +161,13 @@ sealed class Barcode(open val format: Format, open val value: String) {
         companion object {
             fun parse(value: String, format: Format): Sms {
                 val ssp = value.toUri().schemeSpecificPart
-                val indexOf = ssp.indexOf(":")
-                val number = if (indexOf >= 0) ssp.substring(0, indexOf) else ssp
-                val message = if (indexOf >= 0) ssp.substring(indexOf + 1) else null
-                return Sms(value, format, number, message)
+                val separatorIndex = ssp.indexOf(":")
+                return Sms(
+                    value = value,
+                    format = format,
+                    phoneNumber = ssp.substringBefore(":"),
+                    message = if (separatorIndex >= 0) ssp.substring(separatorIndex + 1) else null,
+                )
             }
         }
     }
@@ -191,45 +190,21 @@ sealed class Barcode(open val format: Format, open val value: String) {
                 appendKeyValue("query", query)
             }
         }
-        override val intent: Intent? by lazy { Intent(Intent.ACTION_VIEW, Uri.parse(value)) }
+        override val intent: Intent? by lazy { Intent(Intent.ACTION_VIEW, value.toUri()) }
 
         companion object {
 
-            private val PATTERN =
-                Pattern.compile("geo:([\\-0-9.]+),([\\-0-9.]+)(?:,([\\-0-9.]+))?(?:\\?(.*))?", Pattern.CASE_INSENSITIVE)
+            private val PATTERN = Regex("""geo:([\-0-9.]+),([\-0-9.]+)(?:,([\-0-9.]+))?(?:\?(.*))?""", RegexOption.IGNORE_CASE)
 
             fun parse(value: String?, format: Format): GeoPoint? {
-                val matcher = PATTERN.matcher(value.orEmpty())
-                if (!matcher.matches()) {
-                    return null
-                }
-
-                val query = matcher.group(4)
-
-                val latitude: Double
-                val longitude: Double
-                val altitude: Double
-                try {
-                    latitude = parseDouble(matcher.group(1).orEmpty())
-                    if (latitude > 90.0 || latitude < -90.0) {
-                        return null
-                    }
-                    longitude = parseDouble(matcher.group(2).orEmpty())
-                    if (longitude > 180.0 || longitude < -180.0) {
-                        return null
-                    }
-                    if (matcher.group(3) == null) {
-                        altitude = 0.0
-                    } else {
-                        altitude = parseDouble(matcher.group(3).orEmpty())
-                        if (altitude < 0.0) {
-                            return null
-                        }
-                    }
-                } catch (ignored: NumberFormatException) {
-                    return null
-                }
-                return GeoPoint(value.orEmpty(), format, latitude, longitude, altitude, query)
+                val match = PATTERN.matchEntire(value.orEmpty()) ?: return null
+                val latitude = match.groups[1]?.value?.toDoubleOrNull() ?: return null
+                if (latitude !in -90.0..90.0) return null
+                val longitude = match.groups[2]?.value?.toDoubleOrNull() ?: return null
+                if (longitude !in -180.0..180.0) return null
+                val altitude = match.groups[3]?.value?.let { it.toDoubleOrNull() ?: return null } ?: 0.0
+                if (altitude < 0.0) return null
+                return GeoPoint(value.orEmpty(), format, latitude, longitude, altitude, match.groups[4]?.value)
             }
 
         }
@@ -253,8 +228,7 @@ sealed class Barcode(open val format: Format, open val value: String) {
         val address: String?,
         val subject: String?,
         val body: String?,
-    ) :
-        Barcode(format, value) {
+    ) : Barcode(format, value) {
         override val icon = R.drawable.ic_email_black_24dp
         override val key: String = "Email"
         override val details: CharSequence? by lazy {
@@ -264,15 +238,14 @@ sealed class Barcode(open val format: Format, open val value: String) {
                 appendKeyValue("body", body)
             }
         }
-        override val intent: Intent? by lazy { Intent(Intent.ACTION_VIEW, Uri.parse(value)) }
+        override val intent: Intent? by lazy { Intent(Intent.ACTION_VIEW, value.toUri()) }
     }
 
     data class Phone(
         override val value: String,
         override val format: Format,
         val number: String?,
-    ) :
-        Barcode(format, value) {
+    ) : Barcode(format, value) {
         override val icon = R.drawable.ic_phone_black_24dp
         override val key: String = "Phone"
         override val details: CharSequence? by lazy {
@@ -280,7 +253,7 @@ sealed class Barcode(open val format: Format, open val value: String) {
                 appendKeyValue("number", number)
             }
         }
-        override val intent: Intent? by lazy { Intent(Intent.ACTION_VIEW, Uri.parse(value)) }
+        override val intent: Intent? by lazy { Intent(Intent.ACTION_VIEW, value.toUri()) }
     }
 
     data class CalendarEvent(

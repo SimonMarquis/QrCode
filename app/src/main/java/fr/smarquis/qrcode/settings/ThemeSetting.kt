@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.map
 
 object ThemeSetting : Settings<String, Theme>(stringPreferencesKey("theme")) {
     override fun Flow<String?>.mapOut(context: Context): Flow<Theme> = map {
-        kotlin.runCatching { Theme.valueOf(requireNotNull(it)) }.getOrDefault(SYSTEM)
+        runCatching { Theme.valueOf(requireNotNull(it)) }.getOrDefault(SYSTEM)
     }
 
-    override fun Theme.mapIn(context: Context): String = name
+    override fun Theme.mapIn(): String = name
 }

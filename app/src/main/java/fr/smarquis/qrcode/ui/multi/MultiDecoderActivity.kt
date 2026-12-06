@@ -11,7 +11,6 @@ import android.util.Log
 import android.view.GestureDetector
 import android.view.GestureDetector.SimpleOnGestureListener
 import android.view.Gravity
-import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.ScaleGestureDetector.SimpleOnScaleGestureListener
@@ -19,11 +18,11 @@ import android.view.SoundEffectConstants
 import android.view.View
 import android.widget.Toast
 import android.widget.Toast.LENGTH_LONG
-import androidx.activity.addCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
-import androidx.appcompat.widget.PopupMenu
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.camera.core.Camera
@@ -35,46 +34,48 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat.checkSelfPermission
 import androidx.core.content.ContextCompat.getMainExecutor
 import androidx.core.net.toUri
-import androidx.core.view.WindowCompat.setDecorFitsSystemWindows
 import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.RESUMED
+import androidx.lifecycle.Lifecycle.State.STARTED
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import fr.smarquis.qrcode.R
-import fr.smarquis.qrcode.databinding.ActivityMultiDecoderBinding
-import fr.smarquis.qrcode.model.Decoder.MLKit
-import fr.smarquis.qrcode.model.Decoder.ZXing
+import fr.smarquis.qrcode.model.Barcode
 import fr.smarquis.qrcode.model.Mode.AUTO
 import fr.smarquis.qrcode.model.Mode.MANUAL
-import fr.smarquis.qrcode.model.Theme.DARK
-import fr.smarquis.qrcode.model.Theme.LIGHT
-import fr.smarquis.qrcode.model.Theme.SYSTEM
 import fr.smarquis.qrcode.ui.DecoderActivity
-import fr.smarquis.qrcode.ui.multi.Event.Finish
-import fr.smarquis.qrcode.ui.multi.Event.Recreate
-import fr.smarquis.qrcode.ui.multi.Event.ShowMore
 import fr.smarquis.qrcode.ui.multi.MultiResult.Empty
 import fr.smarquis.qrcode.ui.multi.MultiResult.Found
+import fr.smarquis.qrcode.ui.theme.QrCodeTheme
 import fr.smarquis.qrcode.utils.TAG
 import fr.smarquis.qrcode.utils.copyToClipboard
-import fr.smarquis.qrcode.utils.emojify
 import fr.smarquis.qrcode.utils.safeStartIntent
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
 @AndroidEntryPoint
-class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListener {
+class MultiDecoderActivity : DecoderActivity() {
 
     companion object {
         private val CUSTOM_TABS_INTENT = CustomTabsIntent.Builder().setDefaultColorSchemeParams(CustomTabColorSchemeParams.Builder().setToolbarColor(BLACK).build()).build()
     }
 
-    private lateinit var binding: ActivityMultiDecoderBinding
+    private var barcode by mutableStateOf<Barcode?>(null)
+    private var menuState by mutableStateOf<MenuState?>(null)
+
+    private var previewView: PreviewView? = null
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var camera: Camera? = null
 
     private val cameraExecutor = Executors.newSingleThreadExecutor()
-
-    private var camera: Camera? = null
 
     private var toast: Toast? = null
 
@@ -92,27 +93,39 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initUi()
+        enableEdgeToEdge()
         initViewModel()
-        initTouchGestures()
         initCameraProvider()
-    }
-
-    private fun initUi() {
-        setDecorFitsSystemWindows(window, false)
-        setContentView(ActivityMultiDecoderBinding.inflate(layoutInflater).also { binding = it }.root)
-        binding.barcodeView.configure(
-            onCollapsed = viewModel::reset,
-            open = { if (!safeStartIntent(this, it.intent)) toast = copyToClipboard(this, it.value, toast) },
-            copy = { toast = copyToClipboard(this, it.value, toast) },
-            showMore = viewModel::requestShowMore,
-        )
-        onBackPressedDispatcher.addCallback(this) { viewModel.onBackPressed() }
+        setContent {
+            QrCodeTheme {
+                MultiDecoderScreen(
+                    barcode = barcode,
+                    menu = menuState,
+                    onMore = viewModel::requestShowMore,
+                    onDismissMenu = viewModel::dismissMenu,
+                    onSelectDecoder = viewModel::decoder,
+                    onSelectMode = viewModel::mode,
+                    onSelectTheme = viewModel::theme,
+                    onGenerator = { CUSTOM_TABS_INTENT.launchUrl(this, getString(R.string.webapp).toUri()) },
+                    onCopy = { toast = copyToClipboard(this, it.value, toast) },
+                    onOpen = { if (!safeStartIntent(this, it.intent)) toast = copyToClipboard(this, it.value, toast) },
+                    onCollapsed = viewModel::reset,
+                    onBack = viewModel::onBackPressed,
+                    onPreviewView = ::onPreviewViewReady,
+                )
+            }
+        }
     }
 
     private fun initViewModel() {
         viewModel.results.observe(this, ::onResults)
-        viewModel.events.observe(this, ::onEvents)
+        lifecycleScope.launch {
+            repeatOnLifecycle(STARTED) {
+                launch { viewModel.menu.collect { menuState = it } }
+                launch { viewModel.finish.collect { if (it) { viewModel.onFinishHandled(); finish() } } }
+                launch { viewModel.recreate.collect { if (it) { viewModel.onRecreateHandled(); recreate() } } }
+            }
+        }
     }
 
     //region Results
@@ -122,11 +135,11 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
     }
 
     private fun onFound(found: Found) {
-        Log.d(TAG, "onFound($found:)")
+        Log.d(TAG, "onFound: $found")
         val (barcode, mode, handled) = found
-        if (!handled) binding.root.playSoundEffect(SoundEffectConstants.CLICK)
+        if (!handled) window.decorView.playSoundEffect(SoundEffectConstants.CLICK)
         when (mode) {
-            MANUAL -> binding.barcodeView.barcode = barcode
+            MANUAL -> this.barcode = barcode
             AUTO -> {
                 if (!handled && lifecycle.currentState.isAtLeast(RESUMED) && !safeStartIntent(this, barcode.intent)) {
                     toast = copyToClipboard(this, barcode.value, toast)
@@ -137,40 +150,17 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
     }
 
     private fun onEmpty() {
-        binding.barcodeView.barcode = null
+        barcode = null
     }
     //endregion
 
-    //region Events
-    private fun onEvents(event: Event) = when (event) {
-        is ShowMore -> showMore(event)
-        Finish -> finish()
-        Recreate -> recreate()
+    private fun onPreviewViewReady(view: PreviewView) {
+        previewView = view
+        initTouchGestures(view)
+        bindCamera()
     }
 
-    private fun showMore(event: ShowMore) = PopupMenu(this, binding.barcodeView.anchor(), Gravity.END).apply {
-        inflate(R.menu.menu_multi_decoder)
-        setOnMenuItemClickListener(this@MultiDecoderActivity)
-        menu.apply {
-            findItem(R.id.menu_item_scanner_mlkit).isEnabled = MLKit.isAvailable
-            when (event.decoder) {
-                MLKit -> R.id.menu_item_scanner_mlkit
-                ZXing -> R.id.menu_item_scanner_zxing
-            }.let(::findItem).check()
-            when (event.mode) {
-                AUTO -> R.id.menu_item_mode_auto
-                MANUAL -> R.id.menu_item_mode_manual
-            }.let(::findItem).check()
-            when (event.theme) {
-                SYSTEM -> R.id.menu_item_theme_system
-                DARK -> R.id.menu_item_theme_dark
-                LIGHT -> R.id.menu_item_theme_light
-            }.let(::findItem).check()
-        }
-    }.emojify().show()
-    //endregion
-
-    private fun initTouchGestures() {
+    private fun initTouchGestures(view: PreviewView) {
         val scaleDetector = ScaleGestureDetector(
             this,
             object : SimpleOnScaleGestureListener() {
@@ -179,7 +169,7 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
                 }.let { true }
             },
         )
-        val meteringPointFactory = binding.preview.meteringPointFactory
+        val meteringPointFactory = view.meteringPointFactory
         val gestureDetector = GestureDetector(
             this,
             object : SimpleOnGestureListener() {
@@ -188,7 +178,7 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
                 ).let { super.onDown(e) }
             },
         )
-        binding.preview.setOnTouchListener { view: View, motionEvent: MotionEvent ->
+        view.setOnTouchListener { view: View, motionEvent: MotionEvent ->
             scaleDetector.onTouchEvent(motionEvent)
             gestureDetector.onTouchEvent(motionEvent)
             if (motionEvent.action == MotionEvent.ACTION_DOWN) view.performClick()
@@ -199,7 +189,7 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
     //region Camera
     private fun ProcessCameraProvider.bind(): Camera {
         val preview = Preview.Builder().build()
-        preview.setSurfaceProvider(binding.preview.surfaceProvider)
+        preview.setSurfaceProvider((previewView ?: return error("No preview view")).surfaceProvider)
         val imageAnalysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(STRATEGY_KEEP_ONLY_LATEST)
             .build()
@@ -212,17 +202,28 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
 
     private fun initCameraProvider() {
         val future = ProcessCameraProvider.getInstance(this)
-        val listener = Runnable {
-            kotlin.runCatching {
-                future.get().takeIf { lifecycle.currentState.isAtLeast(CREATED) }?.bind()
+        future.addListener({
+            runCatching {
+                future.get().takeIf { lifecycle.currentState.isAtLeast(CREATED) }
             }.onSuccess {
-                camera = it
+                cameraProvider = it
+                bindCamera()
             }.onFailure {
                 Toast.makeText(this, it.message, LENGTH_LONG).apply { setGravity(Gravity.CENTER, 0, 0) }.show()
                 finish()
             }
+        }, getMainExecutor(this))
+    }
+
+    private fun bindCamera() {
+        val provider = cameraProvider ?: return
+        previewView ?: return
+        runCatching { provider.bind() }.onSuccess {
+            camera = it
+        }.onFailure {
+            Toast.makeText(this, it.message, LENGTH_LONG).apply { setGravity(Gravity.CENTER, 0, 0) }.show()
+            finish()
         }
-        future.addListener(listener, getMainExecutor(this))
     }
 
     private fun hasCameraPermission(): Boolean = checkSelfPermission(this, CAMERA) == PERMISSION_GRANTED
@@ -235,24 +236,12 @@ class MultiDecoderActivity : DecoderActivity(), PopupMenu.OnMenuItemClickListene
         if (!hasCameraPermission()) requestCameraPermission()
     }
 
-    private fun MenuItem.check(checked: Boolean = true, block: () -> Unit = {}) = setChecked(checked).also { block() }.let { true }
-
-    override fun onMenuItemClick(item: MenuItem?): Boolean = when (item?.itemId) {
-        R.id.menu_item_scanner_mlkit -> item.check { viewModel.decoder(MLKit) }
-        R.id.menu_item_scanner_zxing -> item.check { viewModel.decoder(ZXing) }
-        R.id.menu_item_mode_auto -> item.check { viewModel.mode(AUTO) }
-        R.id.menu_item_mode_manual -> item.check { viewModel.mode(MANUAL) }
-        R.id.menu_item_theme_system -> item.check { viewModel.theme(SYSTEM) }
-        R.id.menu_item_theme_dark -> item.check { viewModel.theme(DARK) }
-        R.id.menu_item_theme_light -> item.check { viewModel.theme(LIGHT) }
-        R.id.menu_item_generator -> CUSTOM_TABS_INTENT.launchUrl(this, getString(R.string.webapp).toUri()).let { true }
-        else -> false
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         cameraExecutor.shutdown()
         camera = null
+        previewView = null
+        cameraProvider = null
     }
 
 }

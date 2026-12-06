@@ -1,12 +1,18 @@
 [versions]
 agp = "9.5.3"
 androidx-camera = "1.7.0"
-androidx-lifecycle = "2.11.0"
-hilt = "2.60.1"
+androidx-lifecycle = "2.11.1"
+compose-bom = "2026.12.00"
+hilt = "2.61"
+kotlin = "2.5.0"
 
 [libraries]
 androidx-activity = "androidx.activity:activity:1.13.0"
+androidx-activity-compose = "androidx.activity:activity-compose:1.13.0"
 androidx-appcompat = "androidx.appcompat:appcompat:1.8.0"
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-arch-core-testing = "androidx.arch.core:core-testing:2.2.0"
 androidx-browser = "androidx.browser:browser:1.10.0"
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "androidx-camera" }
@@ -22,7 +28,6 @@ androidx-fragment-ktx = "androidx.fragment:fragment-ktx:1.9.1"
 androidx-lifecycle-livedata-ktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "androidx-lifecycle" }
-androidx-preference-ktx = "androidx.preference:preference-ktx:1.2.1"
 androidx-test-core = "androidx.test:core-ktx:1.7.0"
 androidx-test-ext-junit = "androidx.test.ext:junit-ktx:1.3.0"
 androidx-test-runner = "androidx.test:runner:1.7.0"
@@ -32,7 +37,7 @@ google-mlkit-barcode = "com.google.android.gms:play-services-mlkit-barcode-scann
 hilt = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
 junit = "junit:junit:4.13.2"
-kotlin-metadata = "org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21"
+kotlin-metadata = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android" }
@@ -40,13 +45,14 @@ kotlinx-coroutines-bom = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-bo
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core" }
 kotlinx-coroutines-playServices = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test" }
-mockk = "io.mockk:mockk:1.14.12"
+mockk = "io.mockk:mockk:1.14.13"
 robolectric = "org.robolectric:robolectric:4.18.1"
 zxing = "com.google.zxing:core:3.5.4"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-google-ksp = { id = "com.google.devtools.ksp", version = "2.3.14" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+google-ksp = { id = "com.google.devtools.ksp", version = "2.3.15" }
 google-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 google-playServices = { id = "com.google.gms.google-services", version = "4.6.0" }

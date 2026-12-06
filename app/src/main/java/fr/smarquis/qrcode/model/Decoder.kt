@@ -27,9 +27,8 @@ import com.google.zxing.multi.GenericMultipleBarcodeReader
 import fr.smarquis.qrcode.utils.TAG
 import fr.smarquis.qrcode.utils.rotate
 import fr.smarquis.qrcode.utils.toLuminance
-import kotlin.math.pow
+import kotlin.math.hypot
 import kotlin.time.DurationUnit.MILLISECONDS
-import kotlin.time.ExperimentalTime
 import kotlin.time.TimedValue
 import kotlin.time.measureTimedValue
 
@@ -69,23 +68,20 @@ sealed class Decoder {
             return distance(width * 0.5, centerX, height * 0.5, centerY)
         }
 
-        private fun distance(x1: Double, x2: Double, y1: Double, y2: Double): Double {
-            return kotlin.math.sqrt((x1 - x2).pow(2.0) + (y1 - y2).pow(2.0))
-        }
+        private fun distance(x1: Double, x2: Double, y1: Double, y2: Double): Double = hypot(x1 - x2, y1 - y2)
 
     }
 
     abstract fun name(): String
 
-    @Throws(java.lang.Exception::class)
+    @Throws(Exception::class)
     @WorkerThread
     abstract fun decode(context: Context, imageProxy: ImageProxy): Barcode?
 
-    @Throws(java.lang.Exception::class)
+    @Throws(Exception::class)
     @WorkerThread
     abstract fun decode(context: Context, uri: Uri): Barcode?
 
-    @ExperimentalTime
     internal fun TimedValue<List<Barcode>>.log() = Log.d(TAG, "Found ${value.size} by ${name()} in ${duration.toString(MILLISECONDS)}")
 
     object MLKit : Decoder() {
@@ -98,7 +94,6 @@ sealed class Decoder {
             BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(FORMAT_ALL_FORMATS).build())
         }
 
-        @ExperimentalTime
         @androidx.camera.core.ExperimentalGetImage
         override fun decode(context: Context, imageProxy: ImageProxy): Barcode? = measureTimedValue {
             val image = imageProxy.image ?: return@measureTimedValue emptyList()
@@ -108,7 +103,6 @@ sealed class Decoder {
                 }.map(Barcode::parse)
         }.also { it.log() }.value.firstOrNull()
 
-        @ExperimentalTime
         override fun decode(context: Context, uri: Uri): Barcode? = measureTimedValue {
             Tasks.await(detector.process(InputImage.fromFilePath(context, uri)))
                 .sortedByDescending {
@@ -123,14 +117,13 @@ sealed class Decoder {
 
         override fun name(): String = "ZXing"
 
-        @ExperimentalTime
         @androidx.camera.core.ExperimentalGetImage
         override fun decode(context: Context, imageProxy: ImageProxy): Barcode? = measureTimedValue {
             val image = imageProxy.image ?: return null
             val luminancePlane = image.toLuminance().rotate(imageProxy.imageInfo.rotationDegrees)
             val source = PlanarYUVLuminanceSource(luminancePlane.byteArray, luminancePlane.width, luminancePlane.height, 0, 0, luminancePlane.width, luminancePlane.height, false)
             val bitmap = BinaryBitmap(HybridBinarizer(source))
-            kotlin.runCatching {
+            runCatching {
                 multiReader.decodeMultiple(bitmap)
                     .sortedBy {
                         imageProxy.distance(it.resultPoints ?: return@sortedBy Double.MAX_VALUE)
@@ -140,7 +133,6 @@ sealed class Decoder {
             }.getOrDefault(emptyList())
         }.also { it.log() }.value.firstOrNull()
 
-        @ExperimentalTime
         override fun decode(context: Context, uri: Uri): Barcode? = measureTimedValue {
             val original = if (SDK_INT >= P) {
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, _, _ -> decoder.allocator = ALLOCATOR_SOFTWARE }
@@ -159,7 +151,7 @@ sealed class Decoder {
                 }
             } ?: original
             if (image != original) original.recycle()
-            kotlin.runCatching {
+            runCatching {
                 multiReader.decodeMultiple(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(image.width, image.height, image.pixels()))))
                     .sortedBy {
                         image.distance(it.resultPoints ?: return@sortedBy Double.MAX_VALUE)
@@ -174,7 +166,7 @@ sealed class Decoder {
             return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
         }
 
-        private fun Bitmap.flip(horizontal: Boolean, vertical: Boolean): Bitmap? {
+        private fun Bitmap.flip(horizontal: Boolean, vertical: Boolean): Bitmap {
             val matrix = Matrix().apply { postScale(if (horizontal) -1F else 1F, if (vertical) -1F else 1F) }
             return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
         }

@@ -4,7 +4,7 @@ import android.graphics.ImageFormat.YUV_420_888
 import android.media.Image
 import java.nio.ByteBuffer
 
-class Luminance(val byteArray: ByteArray, val width: Int, val height: Int)
+data class Luminance(val byteArray: ByteArray, val width: Int, val height: Int)
 
 /* https://stackoverflow.com/a/58113173/3615879 */
 fun Luminance.rotate(rotationDegrees: Int): Luminance {
@@ -31,7 +31,7 @@ fun Luminance.rotate(rotationDegrees: Int): Luminance {
  */
 fun Image.toLuminance(): Luminance {
     require(format == YUV_420_888) { "Unexpected format, expected $YUV_420_888 but got $format instead." }
-    return Luminance(byteArray = planes[0].buffer.toByteArray().also { format }, width = width, height = height)
+    return Luminance(byteArray = planes[0].buffer.toByteArray(), width = width, height = height)
 }
 
 /**
