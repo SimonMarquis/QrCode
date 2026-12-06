@@ -17,5 +17,5 @@ object DecoderSetting : Settings<String, Decoder>(stringPreferencesKey("decoder"
         }
     }
 
-    override fun Decoder.mapIn(context: Context): String = name()
+    override fun Decoder.mapIn(): String = name()
 }

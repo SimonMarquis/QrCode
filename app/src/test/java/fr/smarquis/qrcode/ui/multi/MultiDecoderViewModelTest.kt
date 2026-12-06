@@ -59,7 +59,7 @@ class MultiDecoderViewModelTest {
     fun `MultiResult Found`() = runTest {
         /* Given */
         val barcode = mockk<Barcode>(relaxed = true)
-        val mode = Mode.values().random()
+        val mode = Mode.entries.random()
         val viewModel = viewModel(decoder = decoder(barcode), settings = settings(mode))
         /* When */
         viewModel.processImage(mockk())

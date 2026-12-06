@@ -135,7 +135,7 @@ class MultiDecoderActivity : DecoderActivity() {
     }
 
     private fun onFound(found: Found) {
-        Log.d(TAG, "onFound($found:)")
+        Log.d(TAG, "onFound: $found")
         val (barcode, mode, handled) = found
         if (!handled) window.decorView.playSoundEffect(SoundEffectConstants.CLICK)
         when (mode) {
@@ -202,8 +202,8 @@ class MultiDecoderActivity : DecoderActivity() {
 
     private fun initCameraProvider() {
         val future = ProcessCameraProvider.getInstance(this)
-        future.addListener(Runnable {
-            kotlin.runCatching {
+        future.addListener({
+            runCatching {
                 future.get().takeIf { lifecycle.currentState.isAtLeast(CREATED) }
             }.onSuccess {
                 cameraProvider = it
@@ -218,7 +218,7 @@ class MultiDecoderActivity : DecoderActivity() {
     private fun bindCamera() {
         val provider = cameraProvider ?: return
         previewView ?: return
-        kotlin.runCatching { provider.bind() }.onSuccess {
+        runCatching { provider.bind() }.onSuccess {
             camera = it
         }.onFailure {
             Toast.makeText(this, it.message, LENGTH_LONG).apply { setGravity(Gravity.CENTER, 0, 0) }.show()

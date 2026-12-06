@@ -31,7 +31,7 @@ class DecoderDispatcher @Inject constructor(
     // see: https://youtrack.jetbrains.com/issue/KT-45259
     @VisibleForTesting
     suspend fun decodeInternal(any: Any): Result<Barcode?> = with(settings.decoder.first()) {
-        kotlin.runCatching {
+        runCatching {
             withContext(dispatcher) {
                 when (any) {
                     is ImageProxy -> decode(appContext, any)

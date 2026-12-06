@@ -96,7 +96,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.preference.ktx)
     implementation(libs.androidx.transition)
     implementation(libs.google.android.material)
     implementation(libs.google.mlkit.barcode)

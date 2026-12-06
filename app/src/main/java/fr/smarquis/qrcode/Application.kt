@@ -6,7 +6,6 @@ import fr.smarquis.qrcode.utils.checkGooglePlayServices
 import fr.smarquis.qrcode.utils.initEmojiCompat
 import fr.smarquis.qrcode.utils.isGooglePlayServicesAvailable
 
-
 @HiltAndroidApp
 class Application : android.app.Application() {
 

@@ -16,11 +16,8 @@ object ModeSetting : Settings<String, Mode>(stringPreferencesKey("mode")) {
         val hasTouchScreen = context.packageManager.hasSystemFeature("android.hardware.touchscreen").also {
             Log.d(TAG, "hasSystemFeature(\"android.hardware.touchscreen\") -> $it")
         }
-        val forceAuto = when {
-            Build.PRODUCT == "m300" || Build.MODEL == "M300" || Build.DEVICE == "vm300" -> true
-            else -> false
-        }
-        kotlin.runCatching { Mode.valueOf(requireNotNull(it)) }.getOrElse {
+        val forceAuto = Build.PRODUCT == "m300" || Build.MODEL == "M300" || Build.DEVICE == "vm300"
+        runCatching { Mode.valueOf(requireNotNull(it)) }.getOrElse {
             when {
                 forceAuto -> AUTO
                 hasTouchScreen -> MANUAL
@@ -29,5 +26,5 @@ object ModeSetting : Settings<String, Mode>(stringPreferencesKey("mode")) {
         }
     }
 
-    override fun Mode.mapIn(context: Context): String = name
+    override fun Mode.mapIn(): String = name
 }

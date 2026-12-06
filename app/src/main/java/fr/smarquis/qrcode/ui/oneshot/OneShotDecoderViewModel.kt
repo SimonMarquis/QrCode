@@ -16,7 +16,6 @@ import fr.smarquis.qrcode.ui.oneshot.OneShotResult.NotFound
 import fr.smarquis.qrcode.utils.DecoderDispatcher
 import kotlinx.coroutines.flow.first
 
-
 /*@HiltViewModel not compatible with @AssistedInject: https://github.com/google/dagger/issues/2287 */
 class OneShotDecoderViewModel @AssistedInject constructor(
     private val decoder: DecoderDispatcher,
@@ -34,10 +33,7 @@ class OneShotDecoderViewModel @AssistedInject constructor(
         }?.let {
             decoder.decode(it)
         }.let {
-            if (it == null) NotFound
-            else Found(it, settings.mode.first())
-        }.let {
-            emit(it)
+            emit(it?.let { barcode -> Found(barcode, settings.mode.first()) } ?: NotFound)
         }
     }
 
