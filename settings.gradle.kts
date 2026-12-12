@@ -2,12 +2,11 @@ pluginManagement {
     repositories {
         google {
             content {
-                // Use this repository for Android and Google plugins
                 includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google\\..*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
             }
         }
-        // Specify the fallback repositories last
         mavenCentral()
         gradlePluginPortal()
     }
@@ -18,12 +17,11 @@ dependencyResolutionManagement {
     repositories {
         google {
             content {
-                // Use this repository for androidx and Google Android dependencies
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
                 includeGroupByRegex("androidx.*")
-                includeGroupByRegex("com\\.google\\.android\\..*")
             }
         }
-        // Specify the fallback repository last
         mavenCentral()
     }
 }
