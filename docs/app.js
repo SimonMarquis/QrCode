@@ -14,6 +14,32 @@ window.onload = function() {
   window.app = new App();
 };
 
+function decodeHash(hash) {
+  try {
+    return decodeURIComponent(hash.substr(1));
+  } catch (error) {
+    // Malformed escape sequence in a hand-crafted URL: keep the raw text
+    return hash.substr(1);
+  }
+}
+
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (error) {
+    // Storage access can throw (private mode, quota): fall back to defaults
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    // Storage access can throw (private mode, quota): the in-memory state still works
+  }
+}
+
 function App() {
   this.initElements();
   this.initServiceWorker();
@@ -143,7 +169,10 @@ App.prototype.addFavoriteNode = function(favorite) {
 };
 
 App.prototype.removeFavorite = function(favorite) {
-  this.favorites.splice(this.favorites.indexOf(favorite), 1);
+  const index = this.favorites.indexOf(favorite);
+  if (index !== -1) {
+    this.favorites.splice(index, 1);
+  }
   this.removeFavoriteNode(favorite);
   this.setFavorites(this.favorites);
   this.renderInput();
@@ -155,17 +184,24 @@ App.prototype.removeFavoriteNode = function(favorite) {
     const item = items[i];
     if (item.getAttribute("favorite-item") == favorite) {
       this.favoritesContainer.removeChild(item.parentNode);
+      // One removal takes one node, matching the single-entry splice in removeFavorite
+      break;
     }
   }
 };
 
 App.prototype.setFavorites = function(favorites) {
-  localStorage.setItem(App.LOCAL_STORAGE_FAVORITES, JSON.stringify(favorites));
+  storageSet(App.LOCAL_STORAGE_FAVORITES, JSON.stringify(favorites));
 };
 
 App.prototype.getFavorites = function() {
-  const favorites = localStorage.getItem(App.LOCAL_STORAGE_FAVORITES);
-  return (favorites && JSON.parse(favorites)) || [];
+  try {
+    const favorites = JSON.parse(storageGet(App.LOCAL_STORAGE_FAVORITES) || "[]");
+    return Array.isArray(favorites) ? favorites : [];
+  } catch (error) {
+    // Corrupted storage should not prevent the app from starting
+    return [];
+  }
 };
 
 App.prototype.initGenerators = function() {
@@ -216,11 +252,11 @@ App.prototype.renderGenerators = function() {
 };
 
 App.prototype.setGenerator = function(generator) {
-  localStorage.setItem(App.LOCAL_STORAGE_GENERATOR, generator);
+  storageSet(App.LOCAL_STORAGE_GENERATOR, generator);
 };
 
 App.prototype.getGenerator = function() {
-  const generator = localStorage.getItem(App.LOCAL_STORAGE_GENERATOR);
+  const generator = storageGet(App.LOCAL_STORAGE_GENERATOR);
   return App.QRCODE_GENERATORS.indexOf(generator) !== -1 ? generator : App.DEFAULT_QRCODE_GENERATOR;
 };
 
@@ -302,7 +338,7 @@ App.prototype.initInput = function() {
 };
 
 App.prototype.onHashChange = function() {
-  this.input.value = decodeURIComponent(window.location.hash.substr(1));
+  this.input.value = decodeHash(window.location.hash);
   this.renderInput();
   this.renderQrCode();
 };
@@ -362,11 +398,11 @@ App.prototype.renderCorrectionLevels = function() {
 };
 
 App.prototype.setCorrectionLevel = function(level) {
-  localStorage.setItem(App.LOCAL_STORAGE_CORRECTION_LEVEL, level);
+  storageSet(App.LOCAL_STORAGE_CORRECTION_LEVEL, level);
 };
 
 App.prototype.getCorrectionLevel = function() {
-  const level = localStorage.getItem(App.LOCAL_STORAGE_CORRECTION_LEVEL);
+  const level = storageGet(App.LOCAL_STORAGE_CORRECTION_LEVEL);
   return App.ERROR_CORRECTION_LEVELS.indexOf(level) !== -1 ? level : App.DEFAULT_ERROR_CORRECTION_LEVEL;
 };
 
