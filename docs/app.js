@@ -23,7 +23,7 @@ function App() {
   this.initCorrectionLevels();
   this.initFavorites();
   this.initInput();
-  window.onhashchange();
+  this.onHashChange();
 }
 
 App.prototype.initElements = function() {
@@ -298,18 +298,21 @@ App.prototype.renewQrCode = function() {
 
 App.prototype.initInput = function() {
   this.input.addEventListener("input", this.onInputChange.bind(this));
-  this.input.value = decodeURIComponent(window.location.hash.substr(1));
-
-  window.onhashchange = function() {
-    this.input.value = decodeURIComponent(window.location.hash.substr(1));
-    this.renderInput();
-    this.renderQrCode();
-  }.bind(this);
+  window.addEventListener("hashchange", this.onHashChange.bind(this));
 };
 
-App.prototype.onInputChange = function(event) {
-  document.location.hash = encodeURIComponent(this.input.value);
+App.prototype.onHashChange = function() {
+  this.input.value = decodeURIComponent(window.location.hash.substr(1));
   this.renderInput();
+  this.renderQrCode();
+};
+
+App.prototype.onInputChange = function() {
+  // replaceState keeps one history entry per page instead of one per keystroke
+  const url = this.input.value ? "#" + encodeURIComponent(this.input.value) : location.pathname + location.search;
+  history.replaceState(null, "", url);
+  this.renderInput();
+  this.renderQrCode();
 };
 
 App.prototype.renderInput = function() {
