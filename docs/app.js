@@ -1,6 +1,6 @@
 "use strict";
 
-App.QRCODE_GENERATORS = ["local", "zxing", "google"];
+App.QRCODE_GENERATORS = ["local", "zxing"];
 App.DEFAULT_QRCODE_GENERATOR = "local";
 
 App.ERROR_CORRECTION_LEVELS = ["L", "M", "Q", "H"];
@@ -245,11 +245,6 @@ App.prototype.renderQrCode = function() {
       } catch (error) {
         this.renderState(false);
       }
-      break;
-    case "google":
-      const size = Math.min(512, containerSize); // Max 300000px² ~ 512
-      const google = this.createSafeImage();
-      google.src = "https://chart.apis.google.com/chart?cht=qr&chs=" + size + "x" + size + "&chld=" + correction + "|0&choe=UTF-8&chl=" + encodedData;
       break;
     case "zxing":
       const zxing = this.createSafeImage();
