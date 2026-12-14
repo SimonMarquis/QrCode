@@ -34,7 +34,6 @@ body {
   padding: 1rem;
 }
 
-/* Input group: controls share one bordered frame, joined by 1px separators */
 .input-group {
   display: flex;
   align-items: stretch;
@@ -73,8 +72,6 @@ body {
   pointer-events: none;
 }
 
-/* The corner overlay sits on top of the page controls: keep it click-through
-   except for the painted octocat paths, which remain the GitHub link */
 body > svg {
   pointer-events: none;
 }

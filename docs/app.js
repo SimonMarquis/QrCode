@@ -18,7 +18,6 @@ function decodeHash(hash) {
   try {
     return decodeURIComponent(hash.substr(1));
   } catch (error) {
-    // Malformed escape sequence in a hand-crafted URL: keep the raw text
     return hash.substr(1);
   }
 }
@@ -27,7 +26,6 @@ function storageGet(key) {
   try {
     return localStorage.getItem(key);
   } catch (error) {
-    // Storage access can throw (private mode, quota): fall back to defaults
     return null;
   }
 }
@@ -35,9 +33,7 @@ function storageGet(key) {
 function storageSet(key, value) {
   try {
     localStorage.setItem(key, value);
-  } catch (error) {
-    // Storage access can throw (private mode, quota): the in-memory state still works
-  }
+  } catch (error) {}
 }
 
 function App() {
@@ -199,7 +195,6 @@ App.prototype.getFavorites = function() {
     const favorites = JSON.parse(storageGet(App.LOCAL_STORAGE_FAVORITES) || "[]");
     return Array.isArray(favorites) ? favorites : [];
   } catch (error) {
-    // Corrupted storage should not prevent the app from starting
     return [];
   }
 };
