@@ -53,6 +53,8 @@ body {
   background: none;
   border: 0;
   cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Must follow .btn: same specificity, so source order decides, and .btn zeroes
