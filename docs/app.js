@@ -18,6 +18,7 @@ function App() {
   this.initElements();
   this.initServiceWorker();
   this.initPWA();
+  this.initDropdowns();
   this.initGenerators();
   this.initCorrectionLevels();
   this.initFavorites();
@@ -28,11 +29,30 @@ function App() {
 App.prototype.initElements = function() {
   this.input = document.getElementById("input");
   this.container = document.getElementById("container");
-  this.progress = document.getElementById("progress");
   this.favoriteToggle = document.getElementById("favorite-toggle");
-  this.favoritesToggle = document.getElementById("favorites-toggle");
+  this.favoritesDropdown = document.getElementById("favorites-dropdown");
   this.favoritesContainer = document.getElementById("favorites-container");
   this.favoriteTemplate = document.getElementById("template-favorite-item");
+  this.progress = document.getElementById("progress");
+};
+
+App.prototype.initDropdowns = function() {
+  var closeDropdowns = function(target) {
+    var open = document.querySelectorAll("details[open]");
+    for (var i = 0; i < open.length; i++) {
+      if (!target || !open[i].contains(target)) {
+        open[i].removeAttribute("open");
+      }
+    }
+  };
+  document.addEventListener("click", function(event) {
+    closeDropdowns(event.target);
+  });
+  document.addEventListener("keydown", function(event) {
+    if (event.key === "Escape") {
+      closeDropdowns(null);
+    }
+  });
 };
 
 App.prototype.initServiceWorker = function() {
@@ -111,17 +131,15 @@ App.prototype.addFavoriteNode = function(favorite) {
   const remove = item.querySelector("button.btn-close");
   remove.addEventListener(
     "click",
-    function f(event) {
+    function(event) {
       event.preventDefault();
       this.removeFavorite(favorite);
-      // This will close the dropdown when empty
-      if (this.favorites.length > 0) {
-        event.stopPropagation();
+      if (this.favorites.length === 0) {
+        this.favoritesDropdown.removeAttribute("open");
       }
     }.bind(this)
   );
   this.favoritesContainer.insertBefore(item, this.favoritesContainer.children[1]);
-  this.favoritesToggle.removeAttribute("disabled");
 };
 
 App.prototype.removeFavorite = function(favorite) {
@@ -138,9 +156,6 @@ App.prototype.removeFavoriteNode = function(favorite) {
     if (item.getAttribute("favorite-item") == favorite) {
       this.favoritesContainer.removeChild(item.parentNode);
     }
-  }
-  if (this.favorites.length == 0) {
-    this.favoritesToggle.setAttribute("disabled", "true");
   }
 };
 
@@ -264,11 +279,9 @@ App.prototype.createSafeImage = function() {
 App.prototype.renderState = function(success) {
   Utils.hide(this.progress);
   if (success) {
-    this.container.classList.remove("border");
-    this.container.classList.remove("border-danger");
+    this.container.classList.remove("error");
   } else {
-    this.container.classList.add("border");
-    this.container.classList.add("border-danger");
+    this.container.classList.add("error");
   }
 };
 
@@ -282,13 +295,8 @@ App.prototype.renewQrCode = function() {
   }
 
   // Remove previous canvas/images
-  const nodes = this.container.childNodes;
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const node = nodes[i];
-    if (node != this.progress) {
-      Utils.remove(node);
-    }
-  }
+  this.container.innerHTML = "";
+  this.container.appendChild(this.progress);
 
   this.renderQrCode();
 };
@@ -313,9 +321,9 @@ App.prototype.renderInput = function() {
   const data = this.input.value;
   this.input.setAttribute("rows", (data.match(/\n/g) || []).length + 1);
   if (this.isFavorite(data)) {
-    this.input.classList.add("text-primary");
+    this.input.classList.add("favorite");
   } else {
-    this.input.classList.remove("text-primary");
+    this.input.classList.remove("favorite");
   }
   if (data.length == 0) {
     this.favoriteToggle.setAttribute("disabled", "true");
@@ -397,10 +405,3 @@ Utils.hide = function(element) {
   element && element.setAttribute("hidden", "true");
 };
 
-Utils.isHidden = function(element) {
-  return element && element.hasAttribute("hidden");
-};
-
-Utils.remove = function(element) {
-  element && element.parentNode && element.parentNode.removeChild(element);
-};
