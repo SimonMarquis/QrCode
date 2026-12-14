@@ -1,6 +1,6 @@
 "use strict";
 
-App.QRCODE_GENERATORS = ["local", "zxing", "google"];
+App.QRCODE_GENERATORS = ["local", "zxing"];
 App.DEFAULT_QRCODE_GENERATOR = "local";
 
 App.ERROR_CORRECTION_LEVELS = ["L", "M", "Q", "H"];
@@ -14,25 +14,67 @@ window.onload = function() {
   window.app = new App();
 };
 
+function decodeHash(hash) {
+  try {
+    return decodeURIComponent(hash.substr(1));
+  } catch (error) {
+    return hash.substr(1);
+  }
+}
+
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (error) {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {}
+}
+
 function App() {
   this.initElements();
   this.initServiceWorker();
   this.initPWA();
+  this.initDropdowns();
   this.initGenerators();
   this.initCorrectionLevels();
   this.initFavorites();
   this.initInput();
-  window.onhashchange();
+  this.onHashChange();
 }
 
 App.prototype.initElements = function() {
   this.input = document.getElementById("input");
   this.container = document.getElementById("container");
-  this.progress = document.getElementById("progress");
   this.favoriteToggle = document.getElementById("favorite-toggle");
-  this.favoritesToggle = document.getElementById("favorites-toggle");
+  this.favoritesDropdown = document.getElementById("favorites-dropdown");
   this.favoritesContainer = document.getElementById("favorites-container");
   this.favoriteTemplate = document.getElementById("template-favorite-item");
+  this.progress = document.getElementById("progress");
+};
+
+App.prototype.initDropdowns = function() {
+  var closeDropdowns = function(target) {
+    var open = document.querySelectorAll("details[open]");
+    for (var i = 0; i < open.length; i++) {
+      if (!target || !open[i].contains(target)) {
+        open[i].removeAttribute("open");
+      }
+    }
+  };
+  document.addEventListener("click", function(event) {
+    closeDropdowns(event.target);
+  });
+  document.addEventListener("keydown", function(event) {
+    if (event.key === "Escape") {
+      closeDropdowns(null);
+    }
+  });
 };
 
 App.prototype.initServiceWorker = function() {
@@ -111,21 +153,22 @@ App.prototype.addFavoriteNode = function(favorite) {
   const remove = item.querySelector("button.btn-close");
   remove.addEventListener(
     "click",
-    function f(event) {
+    function(event) {
       event.preventDefault();
       this.removeFavorite(favorite);
-      // This will close the dropdown when empty
-      if (this.favorites.length > 0) {
-        event.stopPropagation();
+      if (this.favorites.length === 0) {
+        this.favoritesDropdown.removeAttribute("open");
       }
     }.bind(this)
   );
   this.favoritesContainer.insertBefore(item, this.favoritesContainer.children[1]);
-  this.favoritesToggle.removeAttribute("disabled");
 };
 
 App.prototype.removeFavorite = function(favorite) {
-  this.favorites.splice(this.favorites.indexOf(favorite), 1);
+  const index = this.favorites.indexOf(favorite);
+  if (index !== -1) {
+    this.favorites.splice(index, 1);
+  }
   this.removeFavoriteNode(favorite);
   this.setFavorites(this.favorites);
   this.renderInput();
@@ -137,20 +180,23 @@ App.prototype.removeFavoriteNode = function(favorite) {
     const item = items[i];
     if (item.getAttribute("favorite-item") == favorite) {
       this.favoritesContainer.removeChild(item.parentNode);
+      // One removal takes one node, matching the single-entry splice in removeFavorite
+      break;
     }
-  }
-  if (this.favorites.length == 0) {
-    this.favoritesToggle.setAttribute("disabled", "true");
   }
 };
 
 App.prototype.setFavorites = function(favorites) {
-  localStorage.setItem(App.LOCAL_STORAGE_FAVORITES, JSON.stringify(favorites));
+  storageSet(App.LOCAL_STORAGE_FAVORITES, JSON.stringify(favorites));
 };
 
 App.prototype.getFavorites = function() {
-  const favorites = localStorage.getItem(App.LOCAL_STORAGE_FAVORITES);
-  return (favorites && JSON.parse(favorites)) || [];
+  try {
+    const favorites = JSON.parse(storageGet(App.LOCAL_STORAGE_FAVORITES) || "[]");
+    return Array.isArray(favorites) ? favorites : [];
+  } catch (error) {
+    return [];
+  }
 };
 
 App.prototype.initGenerators = function() {
@@ -201,11 +247,11 @@ App.prototype.renderGenerators = function() {
 };
 
 App.prototype.setGenerator = function(generator) {
-  localStorage.setItem(App.LOCAL_STORAGE_GENERATOR, generator);
+  storageSet(App.LOCAL_STORAGE_GENERATOR, generator);
 };
 
 App.prototype.getGenerator = function() {
-  const generator = localStorage.getItem(App.LOCAL_STORAGE_GENERATOR);
+  const generator = storageGet(App.LOCAL_STORAGE_GENERATOR);
   return App.QRCODE_GENERATORS.indexOf(generator) !== -1 ? generator : App.DEFAULT_QRCODE_GENERATOR;
 };
 
@@ -230,11 +276,6 @@ App.prototype.renderQrCode = function() {
       } catch (error) {
         this.renderState(false);
       }
-      break;
-    case "google":
-      const size = Math.min(512, containerSize); // Max 300000px² ~ 512
-      const google = this.createSafeImage();
-      google.src = "https://chart.apis.google.com/chart?cht=qr&chs=" + size + "x" + size + "&chld=" + correction + "|0&choe=UTF-8&chl=" + encodedData;
       break;
     case "zxing":
       const zxing = this.createSafeImage();
@@ -264,11 +305,9 @@ App.prototype.createSafeImage = function() {
 App.prototype.renderState = function(success) {
   Utils.hide(this.progress);
   if (success) {
-    this.container.classList.remove("border");
-    this.container.classList.remove("border-danger");
+    this.container.classList.remove("error");
   } else {
-    this.container.classList.add("border");
-    this.container.classList.add("border-danger");
+    this.container.classList.add("error");
   }
 };
 
@@ -282,40 +321,38 @@ App.prototype.renewQrCode = function() {
   }
 
   // Remove previous canvas/images
-  const nodes = this.container.childNodes;
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    const node = nodes[i];
-    if (node != this.progress) {
-      Utils.remove(node);
-    }
-  }
+  this.container.innerHTML = "";
+  this.container.appendChild(this.progress);
 
   this.renderQrCode();
 };
 
 App.prototype.initInput = function() {
   this.input.addEventListener("input", this.onInputChange.bind(this));
-  this.input.value = decodeURIComponent(window.location.hash.substr(1));
-
-  window.onhashchange = function() {
-    this.input.value = decodeURIComponent(window.location.hash.substr(1));
-    this.renderInput();
-    this.renderQrCode();
-  }.bind(this);
+  window.addEventListener("hashchange", this.onHashChange.bind(this));
 };
 
-App.prototype.onInputChange = function(event) {
-  document.location.hash = encodeURIComponent(this.input.value);
+App.prototype.onHashChange = function() {
+  this.input.value = decodeHash(window.location.hash);
   this.renderInput();
+  this.renderQrCode();
+};
+
+App.prototype.onInputChange = function() {
+  // replaceState keeps one history entry per page instead of one per keystroke
+  const url = this.input.value ? "#" + encodeURIComponent(this.input.value) : location.pathname + location.search;
+  history.replaceState(null, "", url);
+  this.renderInput();
+  this.renderQrCode();
 };
 
 App.prototype.renderInput = function() {
   const data = this.input.value;
   this.input.setAttribute("rows", (data.match(/\n/g) || []).length + 1);
   if (this.isFavorite(data)) {
-    this.input.classList.add("text-primary");
+    this.input.classList.add("favorite");
   } else {
-    this.input.classList.remove("text-primary");
+    this.input.classList.remove("favorite");
   }
   if (data.length == 0) {
     this.favoriteToggle.setAttribute("disabled", "true");
@@ -356,11 +393,11 @@ App.prototype.renderCorrectionLevels = function() {
 };
 
 App.prototype.setCorrectionLevel = function(level) {
-  localStorage.setItem(App.LOCAL_STORAGE_CORRECTION_LEVEL, level);
+  storageSet(App.LOCAL_STORAGE_CORRECTION_LEVEL, level);
 };
 
 App.prototype.getCorrectionLevel = function() {
-  const level = localStorage.getItem(App.LOCAL_STORAGE_CORRECTION_LEVEL);
+  const level = storageGet(App.LOCAL_STORAGE_CORRECTION_LEVEL);
   return App.ERROR_CORRECTION_LEVELS.indexOf(level) !== -1 ? level : App.DEFAULT_ERROR_CORRECTION_LEVEL;
 };
 
@@ -397,10 +434,3 @@ Utils.hide = function(element) {
   element && element.setAttribute("hidden", "true");
 };
 
-Utils.isHidden = function(element) {
-  return element && element.hasAttribute("hidden");
-};
-
-Utils.remove = function(element) {
-  element && element.parentNode && element.parentNode.removeChild(element);
-};
